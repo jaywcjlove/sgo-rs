@@ -5,10 +5,19 @@ on:
     workflows: ["CI Pipeline"]
     types:
       - completed
+    branches:
+      - main
+
+permissions:
+  contents: write
 
 jobs:
   build-deploy:
-    if: github.repository == 'jaywcjlove/sgo-rs'
+    if: >-
+      github.repository == 'jaywcjlove/sgo-rs'
+      && github.event.workflow_run.event == 'push'
+      && github.event.workflow_run.head_branch == 'main'
+      && github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
@@ -16,19 +25,23 @@ jobs:
           ref: main
 
       - name: Read commit message
+        env:
+          COMMIT_MESSAGE: ${{ github.event.workflow_run.head_commit.message }}
         run: |
-          echo "Commit message 1: ${{ github.event.workflow_run.head_commit.message }}"
+          echo "Commit message 1: $COMMIT_MESSAGE"
 
       - name: Create Tag
         id: create_tag
-        uses: jaywcjlove/create-tag-action@main
+        uses: jaywcjlove/create-tag-action@625ad030a498567dc36989757c37d70e26d51085 # v2.3.2
         with:
           test: '[R|r]elease[d]\s+[v|V]\d(\.\d+){0,2}'
           commit: ${{ github.event.workflow_run.head_commit.message }}
 
       - name: Check if tag creation was successful
         id: check_success
-        run: echo "success=${{ steps.create_tag.outputs.successful }}" >> $GITHUB_OUTPUT
+        env:
+          SUCCESSFUL: ${{ steps.create_tag.outputs.successful }}
+        run: echo "success=${SUCCESSFUL}" >> "$GITHUB_OUTPUT"
 
       - name: Generate Changelog
         id: changelog
@@ -55,10 +68,14 @@ jobs:
 
       - name: Trigger next workflow if successful
         if: steps.check_success.outputs.success == 'true'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ steps.create_tag.outputs.version }}
+          REPO: ${{ github.repository }}
         run: |
+          payload="$(jq -n --arg version "$VERSION" '{event_type: "tag-creation-success", client_payload: {version: $version}}')"
           curl -X POST \
             -H "Accept: application/vnd.github.v3+json" \
-            -H "Authorization: token ${{ secrets.GITHUB_TOKEN }}" \
-            -d '{"event_type": "tag-creation-success", "client_payload": {"version": "${{ steps.create_tag.outputs.version }}" }}' \
-            https://api.github.com/repos/${{ github.repository }}/dispatches
-  
+            -H "Authorization: token ${GITHUB_TOKEN}" \
+            -d "$payload" \
+            "https://api.github.com/repos/${REPO}/dispatches"

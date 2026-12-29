@@ -25,10 +25,15 @@ jobs:
           uses: actions/checkout@v6
 
         - name: Save commit message to environment variable
+          env:
+            COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
           run: |
-            echo "COMMIT_MESSAGE<<EOF" >> $GITHUB_ENV
-            echo "${{ github.event.head_commit.message }}" >> $GITHUB_ENV
-            echo "EOF" >> $GITHUB_ENV
+            delimiter="COMMIT_MSG_EOF_${RANDOM}${RANDOM}"
+            {
+              echo "COMMIT_MESSAGE<<${delimiter}"
+              printf '%s\n' "$COMMIT_MESSAGE"
+              echo "${delimiter}"
+            } >> "$GITHUB_ENV"
      
         - name: Run dtolnay/rust-toolchain${{contains(matrix.rust, ' ') && ' for ' || '@'}}${{matrix.rust}}
           uses: dtolnay/rust-toolchain@stable
