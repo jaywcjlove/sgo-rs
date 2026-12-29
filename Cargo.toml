@@ -14,3 +14,5 @@ tokio-stream = { version = "0.1", features = ["fs"] }
 percent-encoding = "2.1" # URL 编码
 # Force the lower-MSRV unicode-rs backend for idna on rustc 1.85.0.
 idna_adapter = "=1.1.0"
+# encoding_rs 0.8.40+ requires rustc 1.88; keep CI on rustc 1.85.0.
+encoding_rs = "=0.8.35"
